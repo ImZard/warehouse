@@ -19,7 +19,7 @@ flowchart LR
 | Fase | Nama Fase | Deskripsi & Hasil Akhir |
 |---|---|---|
 | **Fase 1** | **Pembuatan Workspace** | ✅ **Selesai** — Laravel terpasang, Breeze React JSX + Tailwind aktif, asset Vite terkompilasi, `.env` siap. |
-| **Fase 2** | **Koneksi ke Database** | Konfigurasi `.env` (URL & API Key Supabase), pembuatan `SupabaseService` di Laravel, dan pengujian koneksi ke tabel `stok`. |
+| **Fase 2** | **Koneksi ke Database** | ✅ **Selesai** — `SupabaseService` aktif, terhubung ke tabel `stok`, record awal (`id: 1`) terinisialisasi dan terverifikasi. |
 | **Fase 3** | **Frontend (React UI)** | Pembuatan antarmuka visual kartu stok (Gas, Aqua, Lemin, Isi Ulang), form input cepat, dan indikator stok menipis. |
 | **Fase 4** | **Fungsi & Logika Bisnis** | Fitur Tambah Stok (Restock/Barang Masuk), Kurangi Stok (Barang Keluar), validasi anti-stok-minus, dan riwayat mutasi. |
 

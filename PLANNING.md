@@ -10,7 +10,7 @@ Dengan menggunakan **API Key** bawaan Supabase, kita **tidak memerlukan password
 
 ### Detail Konfigurasi Supabase (`.env`)
 ```dotenv
-SUPABASE_URL=https://cnsfbzrrqbiyqrosqnqh.supabase.co
+SUPABASE_URL=https://cnswbzrrqbiyqrosqnqh.supabase.co
 SUPABASE_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNuc3dienJycWJpeXFyb3NxbnFoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUzNDM2NDcsImV4cCI6MjExMDkxOTY0N30.DzThGToHccMN44wyaovYXmB8RcjZ2WatHxhufQhwi4M
 ```
 
