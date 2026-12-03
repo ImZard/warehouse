@@ -2,9 +2,9 @@
 
 namespace Tests\Feature\Auth;
 
-use App\Models\User;
 use App\Providers\RouteServiceProvider;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class AuthenticationTest extends TestCase
@@ -18,25 +18,43 @@ class AuthenticationTest extends TestCase
         $response->assertStatus(200);
     }
 
-    public function test_users_can_authenticate_using_the_login_screen(): void
+    public function test_users_can_authenticate_using_supabase_auth(): void
     {
-        $user = User::factory()->create();
+        Http::fake([
+            '*/auth/v1/token?grant_type=password' => Http::response([
+                'access_token' => 'fake-jwt',
+                'user' => [
+                    'id' => 'uuid-123',
+                    'email' => 'zaidanersya90@gmail.com',
+                    'user_metadata' => [],
+                ],
+            ], 200),
+        ]);
 
         $response = $this->post('/login', [
-            'email' => $user->email,
-            'password' => 'password',
+            'email' => 'zaidanersya90@gmail.com',
+            'password' => 'secret123',
         ]);
 
         $this->assertAuthenticated();
+        $this->assertDatabaseHas('users', [
+            'email' => 'zaidanersya90@gmail.com',
+            'name' => 'zaidanersya90',
+        ]);
         $response->assertRedirect(RouteServiceProvider::HOME);
     }
 
     public function test_users_can_not_authenticate_with_invalid_password(): void
     {
-        $user = User::factory()->create();
+        Http::fake([
+            '*/auth/v1/token?grant_type=password' => Http::response([
+                'error' => 'invalid_grant',
+                'error_description' => 'Invalid login credentials',
+            ], 400),
+        ]);
 
         $this->post('/login', [
-            'email' => $user->email,
+            'email' => 'zaidanersya90@gmail.com',
             'password' => 'wrong-password',
         ]);
 

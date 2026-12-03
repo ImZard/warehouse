@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
 
 class SupabaseService
@@ -15,19 +16,30 @@ class SupabaseService
         $this->key = config('services.supabase.key') ?? env('SUPABASE_KEY');
     }
 
-    private function client()
+    private function httpClient(string $basePath, array $extraHeaders = []): PendingRequest
     {
-        return Http::withHeaders([
+        return Http::withHeaders(array_merge([
             'apikey' => $this->key,
-            'Authorization' => "Bearer {$this->key}",
             'Content-Type' => 'application/json',
+        ], $extraHeaders))->baseUrl("{$this->url}{$basePath}");
+    }
+
+    private function restClient(): PendingRequest
+    {
+        return $this->httpClient('/rest/v1', [
+            'Authorization' => "Bearer {$this->key}",
             'Prefer' => 'return=representation',
-        ])->baseUrl("{$this->url}/rest/v1");
+        ]);
+    }
+
+    private function authClient(): PendingRequest
+    {
+        return $this->httpClient('/auth/v1');
     }
 
     public function getStok(): ?array
     {
-        $response = $this->client()->get('/stok', ['select' => '*'])->throw();
+        $response = $this->restClient()->get('/stok', ['select' => '*'])->throw();
         $data = $response->json();
 
         // Auto-initialize record pertama jika tabel stok masih kosong
@@ -45,15 +57,38 @@ class SupabaseService
 
     public function updateStok(int $id, array $data): ?array
     {
-        $response = $this->client()->patch("/stok?id=eq.{$id}", $data)->throw();
+        $response = $this->restClient()->patch("/stok?id=eq.{$id}", $data)->throw();
         $result = $response->json();
         return $result[0] ?? null;
     }
 
     public function insertStok(array $data): ?array
     {
-        $response = $this->client()->post('/stok', $data)->throw();
+        $response = $this->restClient()->post('/stok', $data)->throw();
         $result = $response->json();
         return $result[0] ?? null;
+    }
+
+    public function signIn(string $email, string $password): array
+    {
+        return $this->authClient()
+            ->post('/token?grant_type=password', [
+                'email' => $email,
+                'password' => $password,
+            ])
+            ->throw()
+            ->json();
+    }
+
+    public function signUp(string $email, string $password, string $name): array
+    {
+        return $this->authClient()
+            ->post('/signup', [
+                'email' => $email,
+                'password' => $password,
+                'data' => ['name' => $name],
+            ])
+            ->throw()
+            ->json();
     }
 }

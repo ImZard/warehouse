@@ -2,28 +2,25 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Models\User;
+use App\Services\SupabaseService;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class LoginRequest extends FormRequest
 {
-    /**
-     * Determine if the user is authorized to make this request.
-     */
     public function authorize(): bool
     {
         return true;
     }
 
-    /**
-     * Get the validation rules that apply to the request.
-     *
-     * @return array<string, \Illuminate\Contracts\Validation\Rule|array|string>
-     */
     public function rules(): array
     {
         return [
@@ -32,31 +29,50 @@ class LoginRequest extends FormRequest
         ];
     }
 
-    /**
-     * Attempt to authenticate the request's credentials.
-     *
-     * @throws \Illuminate\Validation\ValidationException
-     */
     public function authenticate(): void
     {
         $this->ensureIsNotRateLimited();
 
-        if (! Auth::attempt($this->only('email', 'password'), $this->boolean('remember'))) {
+        $email = Str::lower((string) $this->input('email'));
+        $password = (string) $this->input('password');
+
+        try {
+            $authData = app(SupabaseService::class)->signIn($email, $password);
+        } catch (RequestException $e) {
             RateLimiter::hit($this->throttleKey());
 
+            $message = (string) ($e->response?->json('error_description')
+                ?? $e->response?->json('msg')
+                ?? '');
+
             throw ValidationException::withMessages([
-                'email' => trans('auth.failed'),
+                'email' => str_contains(strtolower($message), 'not confirmed')
+                    ? 'Email belum dikonfirmasi di Supabase.'
+                    : trans('auth.failed'),
+            ]);
+        } catch (ConnectionException $e) {
+            throw ValidationException::withMessages([
+                'email' => 'Gagal terhubung ke layanan autentikasi Supabase.',
             ]);
         }
 
         RateLimiter::clear($this->throttleKey());
+
+        $metaName = trim((string) ($authData['user']['user_metadata']['name'] ?? ''));
+        $name = $metaName !== '' ? $metaName : Str::before($email, '@');
+
+        // Sinkronisasi user Supabase ke SQLite lokal untuk session Laravel & relasi stock_movements
+        $user = User::updateOrCreate(
+            ['email' => $email],
+            [
+                'name' => $name,
+                'password' => Hash::make($password),
+            ]
+        );
+
+        Auth::login($user, $this->boolean('remember'));
     }
 
-    /**
-     * Ensure the login request is not rate limited.
-     *
-     * @throws \Illuminate\Validation\ValidationException
-     */
     public function ensureIsNotRateLimited(): void
     {
         if (! RateLimiter::tooManyAttempts($this->throttleKey(), 5)) {
@@ -75,9 +91,6 @@ class LoginRequest extends FormRequest
         ]);
     }
 
-    /**
-     * Get the rate limiting throttle key for the request.
-     */
     public function throttleKey(): string
     {
         return Str::transliterate(Str::lower($this->input('email')).'|'.$this->ip());
