@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
+import { useForm } from '@inertiajs/react';
 import DangerButton from '@/Components/DangerButton';
+import InputError from '@/Components/InputError';
 import InputLabel from '@/Components/InputLabel';
 import Modal from '@/Components/Modal';
 import PrimaryButton from '@/Components/PrimaryButton';
@@ -14,42 +16,48 @@ export default function QuickActionModal({
     stok = {},
     onClose,
 }) {
-    const [mode, setMode] = useState(initialMode);
-    const [productKey, setProductKey] = useState(initialProduct);
-    const [quantity, setQuantity] = useState('1');
-    const [notes, setNotes] = useState('');
-    const [notice, setNotice] = useState('');
+    const { data, setData, post, processing, errors, clearErrors } = useForm({
+        type: initialMode,
+        product: initialProduct,
+        quantity: '1',
+        notes: '',
+    });
 
     useEffect(() => {
         if (show) {
-            setMode(initialMode);
-            setProductKey(initialProduct);
-            setQuantity('1');
-            setNotes('');
-            setNotice('');
+            clearErrors();
+            setData({
+                type: initialMode,
+                product: initialProduct,
+                quantity: '1',
+                notes: '',
+            });
         }
     }, [show, initialMode, initialProduct]);
 
-    const currentProduct = PRODUCTS.find((p) => p.key === productKey) ?? PRODUCTS[0];
-    const currentStock = Number(stok[productKey] ?? 0);
-    const qtyNumber = Math.max(0, parseInt(quantity || '0', 10) || 0);
-    const projectedStock = mode === 'in' ? currentStock + qtyNumber : currentStock - qtyNumber;
-    const isInsufficient = mode === 'out' && qtyNumber > currentStock;
+    const currentProduct = PRODUCTS.find((p) => p.key === data.product) ?? PRODUCTS[0];
+    const currentStock = Number(stok[data.product] ?? 0);
+    const qtyNumber = Math.max(0, parseInt(data.quantity || '0', 10) || 0);
+    const projectedStock = data.type === 'in' ? currentStock + qtyNumber : currentStock - qtyNumber;
+    const isInsufficient = data.type === 'out' && qtyNumber > currentStock;
 
     const handleSubmit = (e) => {
         e.preventDefault();
-        if (qtyNumber <= 0 || isInsufficient) {
+        if (qtyNumber <= 0 || isInsufficient || processing) {
             return;
         }
-        // Phase 3 UI only; backend mutation endpoint is wired in Phase 4.
-        setNotice('Preview UI siap. Penyimpanan transaksi ke Supabase akan diaktifkan pada Fase 4.');
+
+        post(route('stok.mutate'), {
+            preserveScroll: true,
+            onSuccess: () => onClose(),
+        });
     };
 
     return (
         <Modal show={show} maxWidth="md" onClose={onClose}>
             <form onSubmit={handleSubmit} className="p-6">
                 <h2 className="text-lg font-semibold text-gray-900">
-                    {mode === 'in' ? 'Barang Masuk (Restock)' : 'Barang Keluar (Penjualan)'}
+                    {data.type === 'in' ? 'Barang Masuk (Restock)' : 'Barang Keluar (Penjualan)'}
                 </h2>
                 <p className="mt-1 text-sm text-gray-500">
                     Pilih jenis barang dan masukkan jumlah unit transaksi.
@@ -58,12 +66,9 @@ export default function QuickActionModal({
                 <div className="mt-4 grid grid-cols-2 gap-2 rounded-lg bg-gray-100 p-1">
                     <button
                         type="button"
-                        onClick={() => {
-                            setMode('in');
-                            setNotice('');
-                        }}
+                        onClick={() => setData('type', 'in')}
                         className={`rounded-md py-2 text-sm font-medium transition ${
-                            mode === 'in'
+                            data.type === 'in'
                                 ? 'bg-white text-emerald-700 shadow-sm'
                                 : 'text-gray-600 hover:text-gray-900'
                         }`}
@@ -72,12 +77,9 @@ export default function QuickActionModal({
                     </button>
                     <button
                         type="button"
-                        onClick={() => {
-                            setMode('out');
-                            setNotice('');
-                        }}
+                        onClick={() => setData('type', 'out')}
                         className={`rounded-md py-2 text-sm font-medium transition ${
-                            mode === 'out'
+                            data.type === 'out'
                                 ? 'bg-white text-rose-700 shadow-sm'
                                 : 'text-gray-600 hover:text-gray-900'
                         }`}
@@ -90,11 +92,8 @@ export default function QuickActionModal({
                     <InputLabel htmlFor="productKey" value="Produk" />
                     <select
                         id="productKey"
-                        value={productKey}
-                        onChange={(e) => {
-                            setProductKey(e.target.value);
-                            setNotice('');
-                        }}
+                        value={data.product}
+                        onChange={(e) => setData('product', e.target.value)}
                         className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
                     >
                         {PRODUCTS.map((product) => (
@@ -103,6 +102,7 @@ export default function QuickActionModal({
                             </option>
                         ))}
                     </select>
+                    <InputError message={errors.product} className="mt-1" />
                 </div>
 
                 <div className="mt-4">
@@ -111,14 +111,12 @@ export default function QuickActionModal({
                         id="quantity"
                         type="number"
                         min="1"
-                        value={quantity}
-                        onChange={(e) => {
-                            setQuantity(e.target.value);
-                            setNotice('');
-                        }}
+                        value={data.quantity}
+                        onChange={(e) => setData('quantity', e.target.value)}
                         className="mt-1 block w-full"
                         required
                     />
+                    <InputError message={errors.quantity} className="mt-1" />
                 </div>
 
                 <div className="mt-4">
@@ -127,10 +125,11 @@ export default function QuickActionModal({
                         id="notes"
                         type="text"
                         placeholder="Contoh: Kulakan agen / Pembeli warung"
-                        value={notes}
-                        onChange={(e) => setNotes(e.target.value)}
+                        value={data.notes}
+                        onChange={(e) => setData('notes', e.target.value)}
                         className="mt-1 block w-full"
                     />
+                    <InputError message={errors.notes} className="mt-1" />
                 </div>
 
                 <div className="mt-4 rounded-lg bg-gray-50 p-3 text-sm">
@@ -153,20 +152,20 @@ export default function QuickActionModal({
                     )}
                 </div>
 
-                {notice && (
-                    <div className="mt-3 rounded-md bg-blue-50 p-3 text-xs text-blue-700">
-                        {notice}
-                    </div>
-                )}
+                <InputError message={errors.supabase} className="mt-3" />
 
                 <div className="mt-6 flex justify-end gap-3">
-                    <SecondaryButton type="button" onClick={onClose}>
+                    <SecondaryButton type="button" onClick={onClose} disabled={processing}>
                         Batal
                     </SecondaryButton>
-                    {mode === 'in' ? (
-                        <PrimaryButton disabled={qtyNumber <= 0}>Simpan Masuk</PrimaryButton>
+                    {data.type === 'in' ? (
+                        <PrimaryButton disabled={processing || qtyNumber <= 0}>
+                            {processing ? 'Menyimpan...' : 'Simpan Masuk'}
+                        </PrimaryButton>
                     ) : (
-                        <DangerButton disabled={qtyNumber <= 0 || isInsufficient}>Simpan Keluar</DangerButton>
+                        <DangerButton disabled={processing || qtyNumber <= 0 || isInsufficient}>
+                            {processing ? 'Menyimpan...' : 'Simpan Keluar'}
+                        </DangerButton>
                     )}
                 </div>
             </form>

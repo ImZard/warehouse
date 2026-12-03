@@ -27,7 +27,7 @@ class SupabaseService
 
     public function getStok(): ?array
     {
-        $response = $this->client()->get('/stok', ['select' => '*']);
+        $response = $this->client()->get('/stok', ['select' => '*'])->throw();
         $data = $response->json();
 
         // Auto-initialize record pertama jika tabel stok masih kosong
@@ -45,14 +45,14 @@ class SupabaseService
 
     public function updateStok(int $id, array $data): ?array
     {
-        $response = $this->client()->patch("/stok?id=eq.{$id}", $data);
+        $response = $this->client()->patch("/stok?id=eq.{$id}", $data)->throw();
         $result = $response->json();
         return $result[0] ?? null;
     }
 
     public function insertStok(array $data): ?array
     {
-        $response = $this->client()->post('/stok', $data);
+        $response = $this->client()->post('/stok', $data)->throw();
         $result = $response->json();
         return $result[0] ?? null;
     }

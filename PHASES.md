@@ -21,7 +21,7 @@ flowchart LR
 | **Fase 1** | **Pembuatan Workspace** | ✅ **Selesai** — Laravel terpasang, Breeze React JSX + Tailwind aktif, asset Vite terkompilasi, `.env` siap. |
 | **Fase 2** | **Koneksi ke Database** | ✅ **Selesai** — `SupabaseService` aktif, terhubung ke tabel `stok`, record awal (`id: 1`) terinisialisasi dan terverifikasi. |
 | **Fase 3** | **Frontend (React UI)** | ✅ **Selesai** — Kartu stok (`StockCards`), modal aksi cepat (`QuickActionModal`), indikator stok menipis, dan integrasi Inertia di `Dashboard.jsx`. |
-| **Fase 4** | **Fungsi & Logika Bisnis** | Fitur Tambah Stok (Restock/Barang Masuk), Kurangi Stok (Barang Keluar), validasi anti-stok-minus, dan riwayat mutasi. |
+| **Fase 4** | **Fungsi & Logika Bisnis** | ✅ **Selesai** — Endpoint mutasi `POST /stok/mutasi`, update stok ke Supabase, validasi anti-stok-minus, dan riwayat mutasi di `stock_movements`. |
 
 ---
 
