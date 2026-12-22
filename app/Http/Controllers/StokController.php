@@ -14,23 +14,20 @@ class StokController extends Controller
 {
     public function index(SupabaseService $supabase): Response
     {
-        $stok = null;
+        $products = [];
+        $balances = [];
         $supabaseError = null;
 
         try {
-            $stok = $supabase->getStok();
+            $products = $supabase->getProducts();
+            $balances = $supabase->getBalances(20);
         } catch (\Throwable $e) {
-            $supabaseError = 'Gagal memuat data stok dari Supabase. Periksa koneksi atau konfigurasi API key.';
+            $supabaseError = 'Gagal memuat data stok & balance dari Supabase. Periksa koneksi atau konfigurasi API key.';
         }
 
         return Inertia::render('Dashboard', [
-            'stok' => $stok ?? [
-                'id' => null,
-                'gas' => 0,
-                'aqua' => 0,
-                'lemin' => 0,
-                'isiUlang' => 0,
-            ],
+            'products' => $products,
+            'balances' => $balances,
             'movements' => StockMovement::with('user:id,name')->latest()->limit(15)->get(),
             'supabaseError' => $supabaseError,
         ]);
@@ -39,29 +36,30 @@ class StokController extends Controller
     public function mutate(Request $request, SupabaseService $supabase): RedirectResponse
     {
         $validated = $request->validate([
-            'product' => ['required', 'in:gas,aqua,lemin,isiUlang'],
+            'product' => ['required', 'string', 'max:64'],
             'type' => ['required', 'in:in,out'],
             'quantity' => ['required', 'integer', 'min:1'],
             'notes' => ['nullable', 'string', 'max:255'],
         ]);
 
         try {
-            $stok = $supabase->getStok();
+            $productRow = $supabase->findProduct($validated['product']);
         } catch (\Throwable $e) {
             throw ValidationException::withMessages([
                 'supabase' => 'Gagal terhubung ke Supabase. Pastikan koneksi dan API key valid.',
             ]);
         }
 
-        if (empty($stok['id'])) {
+        if (! $productRow) {
             throw ValidationException::withMessages([
-                'supabase' => 'Record stok di Supabase tidak ditemukan.',
+                'product' => 'Produk tidak ditemukan di tabel stok Supabase.',
             ]);
         }
 
-        $product = $validated['product'];
+        $productName = $productRow['productName'];
+        $before = (int) ($productRow['stok'] ?? 0);
+        $price = (float) ($productRow['price'] ?? 0);
         $qty = (int) $validated['quantity'];
-        $before = (int) ($stok[$product] ?? 0);
 
         if ($validated['type'] === 'out' && $qty > $before) {
             throw ValidationException::withMessages([
@@ -72,7 +70,7 @@ class StokController extends Controller
         $after = $validated['type'] === 'in' ? $before + $qty : $before - $qty;
 
         try {
-            $updated = $supabase->updateStok((int) $stok['id'], [$product => $after]);
+            $updated = $supabase->updateProduct($productName, ['stok' => $after]);
         } catch (\Throwable $e) {
             throw ValidationException::withMessages([
                 'supabase' => 'Gagal menyimpan perubahan stok ke Supabase.',
@@ -85,9 +83,31 @@ class StokController extends Controller
             ]);
         }
 
+        $totalAmount = (int) round($qty * $price);
+        $balancePayload = [
+            'produk' => $productName,
+            'Out' => $validated['type'] === 'in' ? $totalAmount : 0,
+            'Income' => $validated['type'] === 'out' ? $totalAmount : 0,
+            'Tanggal' => now()->toDateString(),
+        ];
+
+        try {
+            $supabase->insertBalance($balancePayload);
+        } catch (\Throwable $e) {
+            // Kompensasi rollback stok agar konsisten jika insert ke Balance gagal
+            try {
+                $supabase->updateProduct($productName, ['stok' => $before]);
+            } catch (\Throwable $ignored) {
+            }
+
+            throw ValidationException::withMessages([
+                'supabase' => 'Gagal mencatat transaksi ke tabel Balance Supabase.',
+            ]);
+        }
+
         StockMovement::create([
             'user_id' => $request->user()?->id,
-            'product' => $product,
+            'product' => $productName,
             'type' => $validated['type'],
             'quantity' => $qty,
             'stock_before' => $before,
@@ -96,7 +116,50 @@ class StokController extends Controller
         ]);
 
         $label = $validated['type'] === 'in' ? 'Barang masuk' : 'Barang keluar';
+        $formattedAmount = number_format($totalAmount, 0, ',', '.');
 
-        return redirect()->route('dashboard')->with('status', "{$label} ({$product}: {$qty} unit) berhasil disimpan.");
+        return redirect()->route('dashboard')->with(
+            'status',
+            "{$label} ({$productName}: {$qty} unit, Balance Rp {$formattedAmount}) berhasil disimpan."
+        );
+    }
+
+    public function updatePrice(Request $request, SupabaseService $supabase): RedirectResponse
+    {
+        $validated = $request->validate([
+            'product' => ['required', 'string', 'max:64'],
+            'price' => ['required', 'numeric', 'min:0'],
+        ]);
+
+        try {
+            $productRow = $supabase->findProduct($validated['product']);
+        } catch (\Throwable $e) {
+            throw ValidationException::withMessages([
+                'supabase' => 'Gagal terhubung ke Supabase.',
+            ]);
+        }
+
+        if (! $productRow) {
+            throw ValidationException::withMessages([
+                'product' => 'Produk tidak ditemukan di tabel stok Supabase.',
+            ]);
+        }
+
+        try {
+            $supabase->updateProduct($productRow['productName'], [
+                'price' => (float) $validated['price'],
+            ]);
+        } catch (\Throwable $e) {
+            throw ValidationException::withMessages([
+                'supabase' => 'Gagal memperbarui harga produk di Supabase.',
+            ]);
+        }
+
+        $formattedPrice = number_format((float) $validated['price'], 0, ',', '.');
+
+        return redirect()->route('dashboard')->with(
+            'status',
+            "Harga {$productRow['productName']} diperbarui menjadi Rp {$formattedPrice}."
+        );
     }
 }

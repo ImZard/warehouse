@@ -25,6 +25,10 @@ Route::post('/stok/mutasi', [StokController::class, 'mutate'])
     ->middleware(['auth', 'verified'])
     ->name('stok.mutate');
 
+Route::patch('/stok/price', [StokController::class, 'updatePrice'])
+    ->middleware(['auth', 'verified'])
+    ->name('stok.price');
+
 Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');

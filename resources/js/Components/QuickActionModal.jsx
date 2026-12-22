@@ -7,18 +7,19 @@ import Modal from '@/Components/Modal';
 import PrimaryButton from '@/Components/PrimaryButton';
 import SecondaryButton from '@/Components/SecondaryButton';
 import TextInput from '@/Components/TextInput';
-import { PRODUCTS } from '@/Components/StockCards';
+import { formatRupiah, getProductMeta } from '@/Components/StockCards';
 
 export default function QuickActionModal({
     show,
     initialMode = 'in',
-    initialProduct = 'gas',
-    stok = {},
+    initialProduct = '',
+    products = [],
     onClose,
 }) {
+    const fallbackProduct = products[0]?.productName ?? '';
     const { data, setData, post, processing, errors, clearErrors } = useForm({
         type: initialMode,
-        product: initialProduct,
+        product: initialProduct || fallbackProduct,
         quantity: '1',
         notes: '',
     });
@@ -28,22 +29,25 @@ export default function QuickActionModal({
             clearErrors();
             setData({
                 type: initialMode,
-                product: initialProduct,
+                product: initialProduct || fallbackProduct,
                 quantity: '1',
                 notes: '',
             });
         }
-    }, [show, initialMode, initialProduct]);
+    }, [show, initialMode, initialProduct, fallbackProduct]);
 
-    const currentProduct = PRODUCTS.find((p) => p.key === data.product) ?? PRODUCTS[0];
-    const currentStock = Number(stok[data.product] ?? 0);
+    const currentProduct = products.find((p) => p.productName === data.product) ?? products[0];
+    const meta = getProductMeta(currentProduct?.productName ?? data.product);
+    const currentStock = Number(currentProduct?.stok ?? 0);
+    const unitPrice = Number(currentProduct?.price ?? 0);
     const qtyNumber = Math.max(0, parseInt(data.quantity || '0', 10) || 0);
     const projectedStock = data.type === 'in' ? currentStock + qtyNumber : currentStock - qtyNumber;
+    const balanceAmount = Math.round(qtyNumber * unitPrice);
     const isInsufficient = data.type === 'out' && qtyNumber > currentStock;
 
     const handleSubmit = (e) => {
         e.preventDefault();
-        if (qtyNumber <= 0 || isInsufficient || processing) {
+        if (!currentProduct || qtyNumber <= 0 || isInsufficient || processing) {
             return;
         }
 
@@ -60,7 +64,8 @@ export default function QuickActionModal({
                     {data.type === 'in' ? 'Barang Masuk (Restock)' : 'Barang Keluar (Penjualan)'}
                 </h2>
                 <p className="mt-1 text-sm text-gray-500">
-                    Pilih jenis barang dan masukkan jumlah unit transaksi.
+                    Transaksi akan memperbarui tabel <span className="font-medium">stok</span> dan mencatat nilai ke{' '}
+                    <span className="font-medium">Balance</span>.
                 </p>
 
                 <div className="mt-4 grid grid-cols-2 gap-2 rounded-lg bg-gray-100 p-1">
@@ -96,17 +101,21 @@ export default function QuickActionModal({
                         onChange={(e) => setData('product', e.target.value)}
                         className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
                     >
-                        {PRODUCTS.map((product) => (
-                            <option key={product.key} value={product.key}>
-                                {product.label} (Stok: {Number(stok[product.key] ?? 0)} {product.unit})
-                            </option>
-                        ))}
+                        {products.map((product) => {
+                            const itemMeta = getProductMeta(product.productName);
+                            return (
+                                <option key={product.productName} value={product.productName}>
+                                    {itemMeta.label} (Stok: {Number(product.stok ?? 0)} {itemMeta.unit} •{' '}
+                                    {formatRupiah(product.price)})
+                                </option>
+                            );
+                        })}
                     </select>
                     <InputError message={errors.product} className="mt-1" />
                 </div>
 
                 <div className="mt-4">
-                    <InputLabel htmlFor="quantity" value={`Jumlah (${currentProduct.unit})`} />
+                    <InputLabel htmlFor="quantity" value={`Jumlah (${meta.unit})`} />
                     <TextInput
                         id="quantity"
                         type="number"
@@ -132,22 +141,39 @@ export default function QuickActionModal({
                     <InputError message={errors.notes} className="mt-1" />
                 </div>
 
-                <div className="mt-4 rounded-lg bg-gray-50 p-3 text-sm">
+                <div className="mt-4 space-y-1.5 rounded-lg bg-gray-50 p-3 text-sm">
                     <div className="flex justify-between text-gray-600">
                         <span>Stok Saat Ini</span>
                         <span className="font-medium text-gray-900">
-                            {currentStock} {currentProduct.unit}
+                            {currentStock} {meta.unit}
                         </span>
                     </div>
-                    <div className="mt-1 flex justify-between">
+                    <div className="flex justify-between text-gray-600">
+                        <span>Harga Satuan</span>
+                        <span className="font-medium text-gray-900">{formatRupiah(unitPrice)}</span>
+                    </div>
+                    <div className="flex justify-between">
                         <span className="text-gray-600">Perkiraan Stok Akhir</span>
                         <span className={`font-semibold ${isInsufficient ? 'text-red-600' : 'text-gray-900'}`}>
-                            {projectedStock} {currentProduct.unit}
+                            {projectedStock} {meta.unit}
                         </span>
                     </div>
+                    <div className="flex justify-between border-t border-gray-200 pt-1.5">
+                        <span className="text-gray-600">
+                            Catat ke Balance ({data.type === 'in' ? 'Out' : 'Income'})
+                        </span>
+                        <span className={`font-semibold ${data.type === 'in' ? 'text-rose-700' : 'text-emerald-700'}`}>
+                            {formatRupiah(balanceAmount)}
+                        </span>
+                    </div>
+                    {unitPrice <= 0 && (
+                        <p className="pt-1 text-xs font-medium text-amber-700">
+                            Harga produk masih Rp 0 — nilai transaksi Balance akan tercatat Rp 0.
+                        </p>
+                    )}
                     {isInsufficient && (
-                        <p className="mt-2 text-xs font-medium text-red-600">
-                            Stok tidak mencukupi untuk pengeluaran sejumlah {qtyNumber} {currentProduct.unit}.
+                        <p className="pt-1 text-xs font-medium text-red-600">
+                            Stok tidak mencukupi untuk pengeluaran sejumlah {qtyNumber} {meta.unit}.
                         </p>
                     )}
                 </div>
@@ -159,11 +185,11 @@ export default function QuickActionModal({
                         Batal
                     </SecondaryButton>
                     {data.type === 'in' ? (
-                        <PrimaryButton disabled={processing || qtyNumber <= 0}>
+                        <PrimaryButton disabled={!currentProduct || processing || qtyNumber <= 0}>
                             {processing ? 'Menyimpan...' : 'Simpan Masuk'}
                         </PrimaryButton>
                     ) : (
-                        <DangerButton disabled={processing || qtyNumber <= 0 || isInsufficient}>
+                        <DangerButton disabled={!currentProduct || processing || qtyNumber <= 0 || isInsufficient}>
                             {processing ? 'Menyimpan...' : 'Simpan Keluar'}
                         </DangerButton>
                     )}

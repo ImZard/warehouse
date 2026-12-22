@@ -37,36 +37,70 @@ class SupabaseService
         return $this->httpClient('/auth/v1');
     }
 
-    public function getStok(): ?array
+    private function normalizeProduct(array $row): array
     {
-        $response = $this->restClient()->get('/stok', ['select' => '*'])->throw();
-        $data = $response->json();
-
-        // Auto-initialize record pertama jika tabel stok masih kosong
-        if (empty($data)) {
-            return $this->insertStok([
-                'gas' => 0,
-                'aqua' => 0,
-                'lemin' => 0,
-                'isiUlang' => 0,
-            ]);
-        }
-
-        return $data[0] ?? null;
+        return [
+            'idProduk' => $row['idProduk'] ?? null,
+            'productName' => (string) ($row['productName'] ?? ''),
+            'stok' => (int) ($row['stok'] ?? 0),
+            'price' => (float) ($row['price'] ?? 0),
+        ];
     }
 
-    public function updateStok(int $id, array $data): ?array
+    public function getProducts(): array
     {
-        $response = $this->restClient()->patch("/stok?id=eq.{$id}", $data)->throw();
-        $result = $response->json();
-        return $result[0] ?? null;
+        $rows = $this->restClient()
+            ->get('/stok', ['select' => '*', 'order' => 'productName.asc'])
+            ->throw()
+            ->json();
+
+        return array_map(fn (array $row) => $this->normalizeProduct($row), $rows ?? []);
     }
 
-    public function insertStok(array $data): ?array
+    public function findProduct(string $productName): ?array
     {
-        $response = $this->restClient()->post('/stok', $data)->throw();
-        $result = $response->json();
-        return $result[0] ?? null;
+        $rows = $this->restClient()
+            ->get('/stok', [
+                'select' => '*',
+                'productName' => "eq.{$productName}",
+            ])
+            ->throw()
+            ->json();
+
+        return isset($rows[0]) ? $this->normalizeProduct($rows[0]) : null;
+    }
+
+    public function updateProduct(string $productName, array $data): ?array
+    {
+        $encoded = rawurlencode($productName);
+        $rows = $this->restClient()
+            ->patch("/stok?productName=eq.{$encoded}", $data)
+            ->throw()
+            ->json();
+
+        return isset($rows[0]) ? $this->normalizeProduct($rows[0]) : null;
+    }
+
+    public function getBalances(int $limit = 20): array
+    {
+        return $this->restClient()
+            ->get('/Balance', [
+                'select' => '*',
+                'order' => 'id.desc',
+                'limit' => $limit,
+            ])
+            ->throw()
+            ->json() ?? [];
+    }
+
+    public function insertBalance(array $data): ?array
+    {
+        $rows = $this->restClient()
+            ->post('/Balance', $data)
+            ->throw()
+            ->json();
+
+        return $rows[0] ?? null;
     }
 
     public function signIn(string $email, string $password): array

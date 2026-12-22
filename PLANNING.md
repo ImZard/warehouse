@@ -22,24 +22,32 @@ Http::withHeaders([
     'Authorization' => 'Bearer ' . env('SUPABASE_KEY'),
 ])->baseUrl(env('SUPABASE_URL') . '/rest/v1/');
 ```
-- **Ambil data produk**: `GET /products?select=*`
-- **Tambah barang masuk/keluar**: `POST /stock_movements`
-- **Update stok produk**: `PATCH /products?id=eq.1`
+- **Ambil semua produk**: `GET /stok?select=*&order=productName.asc`
+- **Update stok / harga produk**: `PATCH /stok?productName=eq.{productName}`
+- **Catat cashflow ke Balance**: `POST /Balance` (perhatikan huruf kapital `Balance`, `Out`, `Income`, `Tanggal`)
 
 ---
 
-## 2. Struktur Database Minimal (YAGNI Scope)
+## 2. Struktur Database Supabase (Skema Aktual Terbaru)
 
-Hanya 4 tabel utama untuk menjalankan operasional gudang secara utuh dan terintegritas:
+Menggunakan **2 tabel di Supabase** (`RLS disabled`):
 
-1. **`users`**: Otentikasi & otorisasi staf (`role`: `admin` / `operator`).
-2. **`categories`**: Kategori produk (`name`, `slug`).
-3. **`products`**:
-   - `id`, `category_id`, `sku` (unique), `name`, `stock`, `min_stock`, `purchase_price`, `selling_price`, `timestamps`.
-4. **`stock_movements`** (Buku besar mutasi stok):
-   - `id`, `product_id`, `user_id`, `type` (`in`, `out`, `adjustment`), `quantity`, `stock_before`, `stock_after`, `reference_number` (No. PO / No. DO), `notes`, `created_at`.
+1. **`public.stok`** (1 baris per produk):
+   - `idProduk` (PK, `timestamptz`)
+   - `productName` (`text`) — saat ini: `isiUlang`, `gasLpg`, `aqua`, `lemin`, `crystalline`, `pristine`
+   - `stok` (`int8`, nullable — `NULL` diperlakukan sebagai `0`)
+   - `price` (`float8`, nullable — harga satuan produk; `NULL` diperlakukan sebagai `0`)
+2. **`public.Balance`** (catatan arus kas per transaksi stok, *case-sensitive*):
+   - `id` (`int8`, PK)
+   - `produk` (`text`, Foreign Key ke `stok.productName`)
+   - `Out` (`int8`) — nominal pengeluaran kas (`quantity * price`)
+   - `Income` (`int8`) — nominal pemasukan kas (`quantity * price`)
+   - `Tanggal` (`date`, `YYYY-MM-DD`)
 
-> **Integritas Data**: Setiap perubahan stok barang **wajib** melewati mutasi dan di-handle dalam `DB::transaction` agar tidak ada manipulasi stok tanpa histori.
+> **Aturan Integritas & Perhitungan Balance**:
+> - **Stok Masuk (Restock)**: `stok` produk bertambah `+quantity`, lalu insert ke `Balance` dengan nilai `quantity * price` (default di kolom `Out` sebagai biaya restock, `Income = 0`, `Tanggal = hari ini`).
+> - **Stok Keluar (Penjualan)**: validasi `quantity <= stok`, `stok` berkurang `-quantity`, lalu insert ke `Balance` (`Income = quantity * price`, `Out = 0`, `Tanggal = hari ini`) — *menunggu konfirmasi apakah kolom `Income` diisi otomatis dari `price` saat stok keluar*.
+> - Daftar produk di UI React dirender dinamis langsung dari baris tabel `stok` (mendukung produk baru seperti `crystalline` & `pristine` tanpa ubah kode).
 
 ---
 
