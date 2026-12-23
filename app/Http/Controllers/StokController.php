@@ -33,6 +33,23 @@ class StokController extends Controller
         ]);
     }
 
+    public function manage(SupabaseService $supabase): Response
+    {
+        $products = [];
+        $supabaseError = null;
+
+        try {
+            $products = $supabase->getProducts();
+        } catch (\Throwable $e) {
+            $supabaseError = 'Gagal memuat data stok dari Supabase. Periksa koneksi atau konfigurasi API key.';
+        }
+
+        return Inertia::render('Stok/Manage', [
+            'products' => $products,
+            'supabaseError' => $supabaseError,
+        ]);
+    }
+
     public function mutate(Request $request, SupabaseService $supabase): RedirectResponse
     {
         $validated = $request->validate([
@@ -131,7 +148,7 @@ class StokController extends Controller
         $label = $validated['type'] === 'in' ? 'Barang masuk' : 'Barang keluar';
         $formattedAmount = number_format($totalAmount, 0, ',', '.');
 
-        return redirect()->route('dashboard')->with(
+        return redirect()->route('stok.manage')->with(
             'status',
             "{$label} ({$productName}: {$qty} unit, Nominal Rp {$formattedAmount}) berhasil disimpan."
         );
@@ -173,7 +190,7 @@ class StokController extends Controller
         $realFormatted = number_format((float) $validated['priceReal'], 0, ',', '.');
         $warungFormatted = number_format((int) $validated['priceWarung'], 0, ',', '.');
 
-        return redirect()->route('dashboard')->with(
+        return redirect()->route('stok.manage')->with(
             'status',
             "Harga {$productRow['productName']} diperbarui (Jual: Rp {$realFormatted}, Warung: Rp {$warungFormatted})."
         );

@@ -21,6 +21,10 @@ Route::get('/dashboard', [StokController::class, 'index'])
     ->middleware(['auth', 'verified'])
     ->name('dashboard');
 
+Route::get('/stok', [StokController::class, 'manage'])
+    ->middleware(['auth', 'verified'])
+    ->name('stok.manage');
+
 Route::post('/stok/mutasi', [StokController::class, 'mutate'])
     ->middleware(['auth', 'verified'])
     ->name('stok.mutate');

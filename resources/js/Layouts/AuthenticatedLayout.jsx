@@ -16,6 +16,9 @@ export default function Authenticated({ auth, header, children }) {
                                 <NavLink href={route('dashboard')} active={route().current('dashboard')}>
                                     Dashboard
                                 </NavLink>
+                                <NavLink href={route('stok.manage')} active={route().current('stok.manage')}>
+                                    Set Stok &amp; Harga
+                                </NavLink>
                             </div>
                         </div>
 
@@ -86,6 +89,9 @@ export default function Authenticated({ auth, header, children }) {
                     <div className="pt-2 pb-3 space-y-1">
                         <ResponsiveNavLink href={route('dashboard')} active={route().current('dashboard')}>
                             Dashboard
+                        </ResponsiveNavLink>
+                        <ResponsiveNavLink href={route('stok.manage')} active={route().current('stok.manage')}>
+                            Set Stok &amp; Harga
                         </ResponsiveNavLink>
                     </div>
 

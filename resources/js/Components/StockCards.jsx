@@ -81,7 +81,7 @@ function getStockStatus(qty) {
     return { label: 'Stok Aman', badge: 'bg-emerald-100 text-emerald-700' };
 }
 
-export default function StockCards({ products = [], onQuickAction, onEditPrice }) {
+export default function StockCards({ products = [], readOnly = false, onQuickAction, onEditPrice }) {
     if (products.length === 0) {
         return (
             <div className="rounded-xl bg-white p-8 text-center text-sm text-gray-500 shadow-sm">
@@ -135,34 +135,38 @@ export default function StockCards({ products = [], onQuickAction, onEditPrice }
                                         {priceWarung > 0 ? formatRupiah(priceWarung) : 'Belum diatur'}
                                     </span>
                                 </div>
-                                <div className="pt-1 text-right">
-                                    <button
-                                        type="button"
-                                        onClick={() => onEditPrice(product)}
-                                        className="font-semibold text-indigo-600 hover:text-indigo-800"
-                                    >
-                                        Atur Harga
-                                    </button>
-                                </div>
+                                {!readOnly && (
+                                    <div className="pt-1 text-right">
+                                        <button
+                                            type="button"
+                                            onClick={() => onEditPrice(product)}
+                                            className="font-semibold text-indigo-600 hover:text-indigo-800"
+                                        >
+                                            Atur Harga
+                                        </button>
+                                    </div>
+                                )}
                             </div>
                         </div>
 
-                        <div className="mt-4 grid grid-cols-2 gap-2 border-t border-gray-100 pt-3">
-                            <button
-                                type="button"
-                                onClick={() => onQuickAction('in', product.productName)}
-                                className="rounded-md bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                            >
-                                + Masuk
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => onQuickAction('out', product.productName)}
-                                className="rounded-md bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100 focus:outline-none focus:ring-2 focus:ring-rose-500"
-                            >
-                                - Keluar
-                            </button>
-                        </div>
+                        {!readOnly && (
+                            <div className="mt-4 grid grid-cols-2 gap-2 border-t border-gray-100 pt-3">
+                                <button
+                                    type="button"
+                                    onClick={() => onQuickAction('in', product.productName)}
+                                    className="rounded-md bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                                >
+                                    + Masuk
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => onQuickAction('out', product.productName)}
+                                    className="rounded-md bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100 focus:outline-none focus:ring-2 focus:ring-rose-500"
+                                >
+                                    - Keluar
+                                </button>
+                            </div>
+                        )}
                     </div>
                 );
             })}

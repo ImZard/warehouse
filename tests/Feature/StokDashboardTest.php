@@ -45,6 +45,27 @@ class StokDashboardTest extends TestCase
             );
     }
 
+    public function test_stok_manage_page_renders_products_from_supabase(): void
+    {
+        $this->mock(SupabaseService::class, function ($mock) {
+            $mock->shouldReceive('getProducts')->once()->andReturn([
+                ['idProduk' => '2026-12-22', 'productName' => 'gasLpg', 'stok' => 12, 'priceReal' => 22000, 'priceWarung' => 20000],
+            ]);
+        });
+
+        $user = User::factory()->create(['email_verified_at' => now()]);
+
+        $this->actingAs($user)
+            ->get('/stok')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Stok/Manage')
+                ->has('products', 1)
+                ->where('products.0.productName', 'gasLpg')
+                ->where('supabaseError', null)
+            );
+    }
+
     public function test_dashboard_handles_supabase_connection_error(): void
     {
         $this->mock(SupabaseService::class, function ($mock) {
@@ -88,7 +109,7 @@ class StokDashboardTest extends TestCase
                 'out_amount' => 85000,
                 'notes' => 'Restock agen',
             ])
-            ->assertRedirect(route('dashboard'))
+            ->assertRedirect(route('stok.manage'))
             ->assertSessionHas('status');
 
         Http::assertSent(fn ($request) => $request->method() === 'POST'
@@ -134,7 +155,7 @@ class StokDashboardTest extends TestCase
                 'price_type' => 'priceWarung',
                 'notes' => 'Distribusi warung',
             ])
-            ->assertRedirect(route('dashboard'))
+            ->assertRedirect(route('stok.manage'))
             ->assertSessionHas('status');
 
         Http::assertSent(fn ($request) => $request->method() === 'POST'
@@ -168,7 +189,7 @@ class StokDashboardTest extends TestCase
                 'quantity' => 2,
                 'price_type' => 'priceReal',
             ])
-            ->assertRedirect(route('dashboard'))
+            ->assertRedirect(route('stok.manage'))
             ->assertSessionHas('status');
 
         Http::assertSent(fn ($request) => $request->method() === 'POST'
@@ -269,7 +290,7 @@ class StokDashboardTest extends TestCase
                 'priceReal' => 19000,
                 'priceWarung' => 17000,
             ])
-            ->assertRedirect(route('dashboard'))
+            ->assertRedirect(route('stok.manage'))
             ->assertSessionHas('status');
 
         Http::assertSent(fn ($request) => $request->method() === 'PATCH'
