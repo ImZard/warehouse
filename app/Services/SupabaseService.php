@@ -43,7 +43,8 @@ class SupabaseService
             'idProduk' => $row['idProduk'] ?? null,
             'productName' => (string) ($row['productName'] ?? ''),
             'stok' => (int) ($row['stok'] ?? 0),
-            'price' => (float) ($row['price'] ?? 0),
+            'priceReal' => (float) ($row['priceReal'] ?? 0),
+            'priceWarung' => (int) ($row['priceWarung'] ?? 0),
         ];
     }
 

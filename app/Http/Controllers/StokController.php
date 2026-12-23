@@ -39,6 +39,8 @@ class StokController extends Controller
             'product' => ['required', 'string', 'max:64'],
             'type' => ['required', 'in:in,out'],
             'quantity' => ['required', 'integer', 'min:1'],
+            'price_type' => ['required_if:type,out', 'nullable', 'in:priceReal,priceWarung'],
+            'out_amount' => ['required_if:type,in', 'nullable', 'integer', 'min:0'],
             'notes' => ['nullable', 'string', 'max:255'],
         ]);
 
@@ -58,7 +60,6 @@ class StokController extends Controller
 
         $productName = $productRow['productName'];
         $before = (int) ($productRow['stok'] ?? 0);
-        $price = (float) ($productRow['price'] ?? 0);
         $qty = (int) $validated['quantity'];
 
         if ($validated['type'] === 'out' && $qty > $before) {
@@ -83,13 +84,25 @@ class StokController extends Controller
             ]);
         }
 
-        $totalAmount = (int) round($qty * $price);
-        $balancePayload = [
-            'produk' => $productName,
-            'Out' => $validated['type'] === 'in' ? $totalAmount : 0,
-            'Income' => $validated['type'] === 'out' ? $totalAmount : 0,
-            'Tanggal' => now()->toDateString(),
-        ];
+        if ($validated['type'] === 'in') {
+            $totalAmount = (int) ($validated['out_amount'] ?? 0);
+            $balancePayload = [
+                'produk' => $productName,
+                'Out' => $totalAmount,
+                'Income' => 0,
+                'Tanggal' => now()->toDateString(),
+            ];
+        } else {
+            $priceType = $validated['price_type'] ?? 'priceReal';
+            $unitPrice = (float) ($productRow[$priceType] ?? 0);
+            $totalAmount = (int) round($qty * $unitPrice);
+            $balancePayload = [
+                'produk' => $productName,
+                'Out' => 0,
+                'Income' => $totalAmount,
+                'Tanggal' => now()->toDateString(),
+            ];
+        }
 
         try {
             $supabase->insertBalance($balancePayload);
@@ -120,7 +133,7 @@ class StokController extends Controller
 
         return redirect()->route('dashboard')->with(
             'status',
-            "{$label} ({$productName}: {$qty} unit, Balance Rp {$formattedAmount}) berhasil disimpan."
+            "{$label} ({$productName}: {$qty} unit, Nominal Rp {$formattedAmount}) berhasil disimpan."
         );
     }
 
@@ -128,7 +141,8 @@ class StokController extends Controller
     {
         $validated = $request->validate([
             'product' => ['required', 'string', 'max:64'],
-            'price' => ['required', 'numeric', 'min:0'],
+            'priceReal' => ['required', 'numeric', 'min:0'],
+            'priceWarung' => ['required', 'integer', 'min:0'],
         ]);
 
         try {
@@ -147,7 +161,8 @@ class StokController extends Controller
 
         try {
             $supabase->updateProduct($productRow['productName'], [
-                'price' => (float) $validated['price'],
+                'priceReal' => (float) $validated['priceReal'],
+                'priceWarung' => (int) $validated['priceWarung'],
             ]);
         } catch (\Throwable $e) {
             throw ValidationException::withMessages([
@@ -155,11 +170,12 @@ class StokController extends Controller
             ]);
         }
 
-        $formattedPrice = number_format((float) $validated['price'], 0, ',', '.');
+        $realFormatted = number_format((float) $validated['priceReal'], 0, ',', '.');
+        $warungFormatted = number_format((int) $validated['priceWarung'], 0, ',', '.');
 
         return redirect()->route('dashboard')->with(
             'status',
-            "Harga {$productRow['productName']} diperbarui menjadi Rp {$formattedPrice}."
+            "Harga {$productRow['productName']} diperbarui (Jual: Rp {$realFormatted}, Warung: Rp {$warungFormatted})."
         );
     }
 }

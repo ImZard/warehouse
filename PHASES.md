@@ -2,7 +2,7 @@
 
 Aplikasi Warehouse berbasis **Laravel** + **React JSX** + **Supabase REST API** disesuaikan dengan skema terbaru Supabase (2 tabel):
 
-- **Tabel `stok`** (per baris produk): `idProduk` (PK, `timestamptz`), `productName` (`text`: `isiUlang`, `gasLpg`, `aqua`, `lemin`, `crystalline`, `pristine`), `stok` (`int8`), `price` (`float8`).
+- **Tabel `stok`** (per baris produk): `idProduk` (PK, `timestamptz`), `productName` (`text`: `isiUlang`, `gasLpg`, `aqua`, `lemin`, `crystalline`, `pristine`), `stok` (`int8`), `priceReal` (`float8`), `priceWarung` (`int8`).
 - **Tabel `Balance`** (_case-sensitive_): `id` (`int8` PK), `produk` (`text` FK -> `stok.productName`), `Out` (`int8`), `Income` (`int8`), `Tanggal` (`date`).
 - **Status RLS**: Disabled (Unrestricted) pada kedua tabel.
 
@@ -24,7 +24,7 @@ flowchart LR
 | **Fase 2** | **Koneksi ke Database**    | ✅ **Selesai** — `SupabaseService` aktif, terhubung ke tabel `stok`, record awal (`id: 1`) terinisialisasi dan terverifikasi.                                              |
 | **Fase 3** | **Frontend (React UI)**    | ✅ **Selesai** — Kartu stok (`StockCards`), modal aksi cepat (`QuickActionModal`), indikator stok menipis, dan integrasi Inertia di `Dashboard.jsx`.                       |
 | **Fase 4** | **Fungsi & Logika Bisnis** | ✅ **Selesai** — Endpoint mutasi `POST /stok/mutasi`, update stok ke Supabase, validasi anti-stok-minus, dan riwayat mutasi di `stock_movements`.                          |
-| **Fase 5** | **Skema Baru & Balance**   | ✅ **Selesai** — Adaptasi skema `stok` per-baris (`isiUlang`, `gasLpg`, `aqua`, `lemin`, `crystalline`, `pristine`), atur `price`, dan kalkulasi otomatis ke tabel `Balance`. |
+| **Fase 5** | **Skema Baru & Balance**   | ✅ **Selesai** — Adaptasi skema `stok` per-baris (`priceReal` & `priceWarung`), input manual pengeluaran restock, dan kalkulasi otomatis ke tabel `Balance`. |
 
 ---
 

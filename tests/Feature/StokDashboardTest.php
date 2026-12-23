@@ -18,8 +18,8 @@ class StokDashboardTest extends TestCase
     {
         $this->mock(SupabaseService::class, function ($mock) {
             $mock->shouldReceive('getProducts')->once()->andReturn([
-                ['idProduk' => '2026-12-22', 'productName' => 'gasLpg', 'stok' => 12, 'price' => 20000],
-                ['idProduk' => '2026-12-22', 'productName' => 'aqua', 'stok' => 4, 'price' => 18000],
+                ['idProduk' => '2026-12-22', 'productName' => 'gasLpg', 'stok' => 12, 'priceReal' => 22000, 'priceWarung' => 20000],
+                ['idProduk' => '2026-12-22', 'productName' => 'aqua', 'stok' => 4, 'priceReal' => 20000, 'priceWarung' => 18000],
             ]);
             $mock->shouldReceive('getBalances')->once()->with(20)->andReturn([
                 ['id' => 1, 'produk' => 'gasLpg', 'Out' => 100000, 'Income' => 0, 'Tanggal' => '2026-12-22'],
@@ -36,7 +36,8 @@ class StokDashboardTest extends TestCase
                 ->has('products', 2)
                 ->where('products.0.productName', 'gasLpg')
                 ->where('products.0.stok', 12)
-                ->where('products.0.price', 20000)
+                ->where('products.0.priceReal', 22000)
+                ->where('products.0.priceWarung', 20000)
                 ->has('balances', 1)
                 ->where('balances.0.Out', 100000)
                 ->where('supabaseError', null)
@@ -63,17 +64,17 @@ class StokDashboardTest extends TestCase
             );
     }
 
-    public function test_inbound_mutation_updates_stok_inserts_balance_out_and_logs_movement(): void
+    public function test_inbound_mutation_updates_stok_inserts_manual_balance_out_and_logs_movement(): void
     {
         Http::fake([
             '*/rest/v1/stok?select=%2A&productName=eq.gasLpg' => Http::response([
-                ['idProduk' => '2026-12-22', 'productName' => 'gasLpg', 'stok' => 10, 'price' => 20000],
+                ['idProduk' => '2026-12-22', 'productName' => 'gasLpg', 'stok' => 10, 'priceReal' => 22000, 'priceWarung' => 20000],
             ], 200),
             '*/rest/v1/stok?productName=eq.gasLpg' => Http::response([
-                ['idProduk' => '2026-12-22', 'productName' => 'gasLpg', 'stok' => 15, 'price' => 20000],
+                ['idProduk' => '2026-12-22', 'productName' => 'gasLpg', 'stok' => 15, 'priceReal' => 22000, 'priceWarung' => 20000],
             ], 200),
             '*/rest/v1/Balance' => Http::response([
-                ['id' => 1, 'produk' => 'gasLpg', 'Out' => 100000, 'Income' => 0, 'Tanggal' => now()->toDateString()],
+                ['id' => 1, 'produk' => 'gasLpg', 'Out' => 85000, 'Income' => 0, 'Tanggal' => now()->toDateString()],
             ], 201),
         ]);
 
@@ -84,6 +85,7 @@ class StokDashboardTest extends TestCase
                 'product' => 'gasLpg',
                 'type' => 'in',
                 'quantity' => 5,
+                'out_amount' => 85000,
                 'notes' => 'Restock agen',
             ])
             ->assertRedirect(route('dashboard'))
@@ -92,7 +94,7 @@ class StokDashboardTest extends TestCase
         Http::assertSent(fn ($request) => $request->method() === 'POST'
             && str_contains($request->url(), '/rest/v1/Balance')
             && $request['produk'] === 'gasLpg'
-            && $request['Out'] === 100000
+            && $request['Out'] === 85000
             && $request['Income'] === 0
             && $request['Tanggal'] === now()->toDateString()
         );
@@ -108,14 +110,14 @@ class StokDashboardTest extends TestCase
         ]);
     }
 
-    public function test_outbound_mutation_updates_stok_and_inserts_balance_income(): void
+    public function test_outbound_mutation_supports_price_real_and_price_warung(): void
     {
         Http::fake([
             '*/rest/v1/stok?select=%2A&productName=eq.aqua' => Http::response([
-                ['idProduk' => '2026-12-22', 'productName' => 'aqua', 'stok' => 10, 'price' => 18000],
+                ['idProduk' => '2026-12-22', 'productName' => 'aqua', 'stok' => 10, 'priceReal' => 20000, 'priceWarung' => 18000],
             ], 200),
             '*/rest/v1/stok?productName=eq.aqua' => Http::response([
-                ['idProduk' => '2026-12-22', 'productName' => 'aqua', 'stok' => 7, 'price' => 18000],
+                ['idProduk' => '2026-12-22', 'productName' => 'aqua', 'stok' => 7, 'priceReal' => 20000, 'priceWarung' => 18000],
             ], 200),
             '*/rest/v1/Balance' => Http::response([
                 ['id' => 2, 'produk' => 'aqua', 'Out' => 0, 'Income' => 54000, 'Tanggal' => now()->toDateString()],
@@ -129,7 +131,8 @@ class StokDashboardTest extends TestCase
                 'product' => 'aqua',
                 'type' => 'out',
                 'quantity' => 3,
-                'notes' => 'Penjualan warung',
+                'price_type' => 'priceWarung',
+                'notes' => 'Distribusi warung',
             ])
             ->assertRedirect(route('dashboard'))
             ->assertSessionHas('status');
@@ -142,6 +145,40 @@ class StokDashboardTest extends TestCase
         );
     }
 
+    public function test_outbound_mutation_with_price_real_records_income(): void
+    {
+        Http::fake([
+            '*/rest/v1/stok?select=%2A&productName=eq.aqua' => Http::response([
+                ['idProduk' => '2026-12-22', 'productName' => 'aqua', 'stok' => 10, 'priceReal' => 20000, 'priceWarung' => 18000],
+            ], 200),
+            '*/rest/v1/stok?productName=eq.aqua' => Http::response([
+                ['idProduk' => '2026-12-22', 'productName' => 'aqua', 'stok' => 8, 'priceReal' => 20000, 'priceWarung' => 18000],
+            ], 200),
+            '*/rest/v1/Balance' => Http::response([
+                ['id' => 3, 'produk' => 'aqua', 'Out' => 0, 'Income' => 40000, 'Tanggal' => now()->toDateString()],
+            ], 201),
+        ]);
+
+        $user = User::factory()->create(['email_verified_at' => now()]);
+
+        $this->actingAs($user)
+            ->post('/stok/mutasi', [
+                'product' => 'aqua',
+                'type' => 'out',
+                'quantity' => 2,
+                'price_type' => 'priceReal',
+            ])
+            ->assertRedirect(route('dashboard'))
+            ->assertSessionHas('status');
+
+        Http::assertSent(fn ($request) => $request->method() === 'POST'
+            && str_contains($request->url(), '/rest/v1/Balance')
+            && $request['produk'] === 'aqua'
+            && $request['Out'] === 0
+            && $request['Income'] === 40000
+        );
+    }
+
     public function test_outbound_mutation_rejects_insufficient_stock(): void
     {
         $this->mock(SupabaseService::class, function ($mock) {
@@ -149,7 +186,8 @@ class StokDashboardTest extends TestCase
                 'idProduk' => '2026-12-22',
                 'productName' => 'gasLpg',
                 'stok' => 3,
-                'price' => 20000,
+                'priceReal' => 22000,
+                'priceWarung' => 20000,
             ]);
             $mock->shouldNotReceive('updateProduct');
             $mock->shouldNotReceive('insertBalance');
@@ -163,6 +201,7 @@ class StokDashboardTest extends TestCase
                 'product' => 'gasLpg',
                 'type' => 'out',
                 'quantity' => 4,
+                'price_type' => 'priceReal',
             ])
             ->assertRedirect('/dashboard')
             ->assertSessionHasErrors('quantity');
@@ -177,18 +216,21 @@ class StokDashboardTest extends TestCase
                 'idProduk' => '2026-12-22',
                 'productName' => 'lemin',
                 'stok' => 5,
-                'price' => 15000,
+                'priceReal' => 17000,
+                'priceWarung' => 15000,
             ]);
             $mock->shouldReceive('updateProduct')->once()->with('lemin', ['stok' => 10])->andReturn([
                 'productName' => 'lemin',
                 'stok' => 10,
-                'price' => 15000,
+                'priceReal' => 17000,
+                'priceWarung' => 15000,
             ]);
             $mock->shouldReceive('insertBalance')->once()->andThrow(new \RuntimeException('Balance insert failed'));
             $mock->shouldReceive('updateProduct')->once()->with('lemin', ['stok' => 5])->andReturn([
                 'productName' => 'lemin',
                 'stok' => 5,
-                'price' => 15000,
+                'priceReal' => 17000,
+                'priceWarung' => 15000,
             ]);
         });
 
@@ -200,6 +242,7 @@ class StokDashboardTest extends TestCase
                 'product' => 'lemin',
                 'type' => 'in',
                 'quantity' => 5,
+                'out_amount' => 70000,
             ])
             ->assertRedirect('/dashboard')
             ->assertSessionHasErrors('supabase');
@@ -207,14 +250,14 @@ class StokDashboardTest extends TestCase
         $this->assertSame(0, StockMovement::count());
     }
 
-    public function test_price_can_be_updated_in_supabase(): void
+    public function test_both_prices_can_be_updated_in_supabase(): void
     {
         Http::fake([
             '*/rest/v1/stok?select=%2A&productName=eq.crystalline' => Http::response([
-                ['idProduk' => '2026-12-22', 'productName' => 'crystalline', 'stok' => 0, 'price' => null],
+                ['idProduk' => '2026-12-22', 'productName' => 'crystalline', 'stok' => 0, 'priceReal' => null, 'priceWarung' => null],
             ], 200),
             '*/rest/v1/stok?productName=eq.crystalline' => Http::response([
-                ['idProduk' => '2026-12-22', 'productName' => 'crystalline', 'stok' => 0, 'price' => 17000],
+                ['idProduk' => '2026-12-22', 'productName' => 'crystalline', 'stok' => 0, 'priceReal' => 19000, 'priceWarung' => 17000],
             ], 200),
         ]);
 
@@ -223,14 +266,16 @@ class StokDashboardTest extends TestCase
         $this->actingAs($user)
             ->patch('/stok/price', [
                 'product' => 'crystalline',
-                'price' => 17000,
+                'priceReal' => 19000,
+                'priceWarung' => 17000,
             ])
             ->assertRedirect(route('dashboard'))
             ->assertSessionHas('status');
 
         Http::assertSent(fn ($request) => $request->method() === 'PATCH'
             && str_contains($request->url(), '/rest/v1/stok?productName=eq.crystalline')
-            && (float) $request['price'] === 17000.0
+            && (float) $request['priceReal'] === 19000.0
+            && (int) $request['priceWarung'] === 17000
         );
     }
 }

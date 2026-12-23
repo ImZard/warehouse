@@ -18,7 +18,8 @@ import TextInput from "@/Components/TextInput";
 function EditPriceModal({ product, onClose }) {
   const { data, setData, patch, processing, errors, clearErrors } = useForm({
     product: "",
-    price: "",
+    priceReal: "",
+    priceWarung: "",
   });
 
   useEffect(() => {
@@ -26,7 +27,8 @@ function EditPriceModal({ product, onClose }) {
       clearErrors();
       setData({
         product: product.productName,
-        price: String(product.price ?? 0),
+        priceReal: String(product.priceReal ?? 0),
+        priceWarung: String(product.priceWarung ?? 0),
       });
     }
   }, [product]);
@@ -51,24 +53,38 @@ function EditPriceModal({ product, onClose }) {
           Atur Harga — {meta.label}
         </h2>
         <p className="mt-1 text-sm text-gray-500">
-          Harga per {meta.unit} digunakan untuk menghitung nominal masuk ke
-          tabel Balance.
+          Atur harga jual langsung dan harga distribusi warung per {meta.unit}.
         </p>
 
         <div className="mt-4">
-          <InputLabel htmlFor="priceInput" value="Harga (Rp)" />
+          <InputLabel htmlFor="priceRealInput" value="Harga Jual (priceReal) - Rp" />
           <TextInput
-            id="priceInput"
+            id="priceRealInput"
             type="number"
             min="0"
             step="100"
-            value={data.price}
-            onChange={(e) => setData("price", e.target.value)}
+            value={data.priceReal}
+            onChange={(e) => setData("priceReal", e.target.value)}
+            className="mt-1 block w-full"
+            required
+          />
+          <InputError message={errors.priceReal} className="mt-1" />
+        </div>
+
+        <div className="mt-4">
+          <InputLabel htmlFor="priceWarungInput" value="Harga Distribusi Warung (priceWarung) - Rp" />
+          <TextInput
+            id="priceWarungInput"
+            type="number"
+            min="0"
+            step="100"
+            value={data.priceWarung}
+            onChange={(e) => setData("priceWarung", e.target.value)}
             className="mt-1 block w-full"
             required
           />
           <InputError
-            message={errors.price || errors.product || errors.supabase}
+            message={errors.priceWarung || errors.product || errors.supabase}
             className="mt-1"
           />
         </div>

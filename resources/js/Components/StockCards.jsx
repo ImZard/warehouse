@@ -95,7 +95,8 @@ export default function StockCards({ products = [], onQuickAction, onEditPrice }
             {products.map((product) => {
                 const meta = getProductMeta(product.productName);
                 const qty = Number(product.stok ?? 0);
-                const price = Number(product.price ?? 0);
+                const priceReal = Number(product.priceReal ?? 0);
+                const priceWarung = Number(product.priceWarung ?? 0);
                 const status = getStockStatus(qty);
 
                 return (
@@ -121,17 +122,28 @@ export default function StockCards({ products = [], onQuickAction, onEditPrice }
                                 <span className="text-sm text-gray-500">{meta.unit}</span>
                             </div>
 
-                            <div className="mt-3 flex items-center justify-between text-xs">
-                                <span className={price > 0 ? 'font-medium text-gray-600' : 'font-medium text-amber-600'}>
-                                    {price > 0 ? `${formatRupiah(price)} / ${meta.unit}` : 'Harga belum diatur'}
-                                </span>
-                                <button
-                                    type="button"
-                                    onClick={() => onEditPrice(product)}
-                                    className="font-semibold text-indigo-600 hover:text-indigo-800"
-                                >
-                                    Atur Harga
-                                </button>
+                            <div className="mt-3 space-y-1 text-xs">
+                                <div className="flex items-center justify-between">
+                                    <span className="text-gray-500">Harga Jual</span>
+                                    <span className={priceReal > 0 ? 'font-medium text-gray-800' : 'font-medium text-amber-600'}>
+                                        {priceReal > 0 ? formatRupiah(priceReal) : 'Belum diatur'}
+                                    </span>
+                                </div>
+                                <div className="flex items-center justify-between">
+                                    <span className="text-gray-500">Harga Warung</span>
+                                    <span className={priceWarung > 0 ? 'font-medium text-gray-800' : 'font-medium text-amber-600'}>
+                                        {priceWarung > 0 ? formatRupiah(priceWarung) : 'Belum diatur'}
+                                    </span>
+                                </div>
+                                <div className="pt-1 text-right">
+                                    <button
+                                        type="button"
+                                        onClick={() => onEditPrice(product)}
+                                        className="font-semibold text-indigo-600 hover:text-indigo-800"
+                                    >
+                                        Atur Harga
+                                    </button>
+                                </div>
                             </div>
                         </div>
 
