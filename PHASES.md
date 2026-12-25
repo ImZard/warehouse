@@ -16,15 +16,17 @@ flowchart LR
     Fase2 --> Fase3[Fase 3: Frontend React UI]
     Fase3 --> Fase4[Fase 4: Fungsi Inbound, Outbound & Log]
     Fase4 --> Fase5[Fase 5: Migrasi Skema Stok Baru & Tabel Balance]
+    Fase5 --> Fase6[Fase 6: Tampilan Mobile & Installable PWA]
 ```
 
-| Fase       | Nama Fase                  | Deskripsi & Hasil Akhir                                                                                                                                                    |
-| ---------- | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Fase 1** | **Pembuatan Workspace**    | ✅ **Selesai** — Laravel terpasang, Breeze React JSX + Tailwind aktif, asset Vite terkompilasi, `.env` siap.                                                               |
-| **Fase 2** | **Koneksi ke Database**    | ✅ **Selesai** — `SupabaseService` aktif, terhubung ke tabel `stok`, record awal (`id: 1`) terinisialisasi dan terverifikasi.                                              |
-| **Fase 3** | **Frontend (React UI)**    | ✅ **Selesai** — Kartu stok (`StockCards`), modal aksi cepat (`QuickActionModal`), indikator stok menipis, dan integrasi Inertia di `Dashboard.jsx`.                       |
-| **Fase 4** | **Fungsi & Logika Bisnis** | ✅ **Selesai** — Endpoint mutasi `POST /stok/mutasi`, update stok ke Supabase, validasi anti-stok-minus, dan riwayat mutasi di `stock_movements`.                          |
+| Fase       | Nama Fase                  | Deskripsi & Hasil Akhir                                                                                                                                      |
+| ---------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Fase 1** | **Pembuatan Workspace**    | ✅ **Selesai** — Laravel terpasang, Breeze React JSX + Tailwind aktif, asset Vite terkompilasi, `.env` siap.                                                 |
+| **Fase 2** | **Koneksi ke Database**    | ✅ **Selesai** — `SupabaseService` aktif, terhubung ke tabel `stok`, record awal (`id: 1`) terinisialisasi dan terverifikasi.                                |
+| **Fase 3** | **Frontend (React UI)**    | ✅ **Selesai** — Kartu stok (`StockCards`), modal aksi cepat (`QuickActionModal`), indikator stok menipis, dan integrasi Inertia di `Dashboard.jsx`.         |
+| **Fase 4** | **Fungsi & Logika Bisnis** | ✅ **Selesai** — Endpoint mutasi `POST /stok/mutasi`, update stok ke Supabase, validasi anti-stok-minus, dan riwayat mutasi di `stock_movements`.            |
 | **Fase 5** | **Skema Baru & Balance**   | ✅ **Selesai** — Adaptasi skema `stok` per-baris (`priceReal` & `priceWarung`), input manual pengeluaran restock, dan kalkulasi otomatis ke tabel `Balance`. |
+| **Fase 6** | **Mobile UI & PWA**        | ✅ **Selesai** — Mobile bottom nav, riwayat card list (`sm:hidden`), numpad input, manifest PWA, ikon `192x192` & `512x512`, dan service worker aktif.       |
 
 ---
 
@@ -104,3 +106,21 @@ flowchart LR
      - Tampilkan harga satuan (`price`) di masing-masing kartu + tombol cepat atur/edit harga.
      - Pada `QuickActionModal`, tampilkan preview estimasi nominal (`quantity × price`) yang akan masuk ke `Balance`.
      - Tambahkan ringkasan/tabel **Balance** dari Supabase (`Tanggal`, `Produk`, `Income`, `Out`, total saldo bersih).
+
+### Fase 6: Tampilan Mobile-First & Installable PWA (Zero Extra Dependency)
+
+- **Tujuan**: Aplikasi nyaman dioperasikan satu tangan di layar HP kasir gudang dan bisa di-install langsung ke Home Screen Android / iOS / Desktop layaknya aplikasi native.
+- **Perubahan yang Direncanakan**:
+  1. **Installable PWA (Native Web Standards, tanpa package tambahan)**:
+     - Buat `public/manifest.webmanifest` (`name`, `short_name`, `start_url: "/dashboard"`, `display: "standalone"`, `theme_color`, `background_color`).
+     - Sediakan ikon aplikasi `192x192` dan `512x512` PNG di `public/icons/` (sekaligus mengganti favicon default).
+     - Buat `public/sw.js` ringan (strategi _network-first_ agar data stok & Inertia tetap segar, dengan fallback pesan offline sederhana jika jaringan putus).
+     - Pasang `<link rel="manifest">`, meta `theme-color`, `apple-mobile-web-app-capable`, `apple-touch-icon` di `resources/views/app.blade.php` serta registrasi service worker di `resources/js/app.jsx`.
+     - Tambahkan tombol opsional **"Install Aplikasi"** di header/menu saat browser memicu event `beforeinstallprompt`.
+  2. **Optimasi UI Mobile (`AuthenticatedLayout.jsx`, `Dashboard.jsx`, `Stok/Manage.jsx`, `StockCards.jsx`, `QuickActionModal.jsx`)**:
+     - **Bottom Navigation Bar** khusus mobile (`sm:hidden`, `fixed bottom-0`) berisi shortcut **Dashboard** dan **Set Stok & Harga** (+ safe-area padding `pb-20` di konten utama agar tidak tertutup bar bawah).
+     - **Touch Target Nyaman**: Minimal tinggi tombol `44px` (`min-h-[44px]`) untuk `+ Masuk`, `- Keluar`, dan `Atur Harga`.
+     - **Riwayat Mobile Card List**: Di layar kecil (`sm:hidden`), tabel _Riwayat Pemasukan dan Pengeluaran_ dan _Riwayat Mutasi Terakhir_ ditampilkan sebagai daftar kartu ringkas sehingga bebas scroll horizontal; desktop tetap memakai tabel penuh (`hidden sm:block`).
+     - **Numpad Mobile (`inputMode="numeric"`)**: Pada input `quantity`, `out_amount`, `priceReal`, dan `priceWarung` agar keyboard angka HP langsung terbuka.
+- **Syarat Pengujian Install PWA**:
+  - Di lokal, Chrome mengizinkan install PWA pada `http://127.0.0.1` / `localhost`. Untuk akses dari HP via Wi-Fi LAN atau hosting, wajib memakai **HTTPS** (mis. Cloudflare Tunnel / ngrok / hosting HTTPS).

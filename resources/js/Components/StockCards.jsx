@@ -144,14 +144,14 @@ export default function StockCards({ products = [], readOnly = false, onQuickAct
                                     <button
                                         type="button"
                                         onClick={() => onQuickAction('in', product.productName)}
-                                        className="rounded-md bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                                        className="min-h-[44px] rounded-md bg-emerald-50 px-3 py-2.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                                     >
                                         + Masuk
                                     </button>
                                     <button
                                         type="button"
                                         onClick={() => onQuickAction('out', product.productName)}
-                                        className="rounded-md bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100 focus:outline-none focus:ring-2 focus:ring-rose-500"
+                                        className="min-h-[44px] rounded-md bg-rose-50 px-3 py-2.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 focus:outline-none focus:ring-2 focus:ring-rose-500"
                                     >
                                         - Keluar
                                     </button>
@@ -159,7 +159,7 @@ export default function StockCards({ products = [], readOnly = false, onQuickAct
                                 <button
                                     type="button"
                                     onClick={() => onEditPrice(product)}
-                                    className="w-full rounded-md border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                    className="min-h-[44px] w-full rounded-md border border-indigo-200 bg-indigo-50 px-3 py-2.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                                 >
                                     Atur Harga
                                 </button>

@@ -123,6 +123,7 @@ export default function QuickActionModal({
                     <TextInput
                         id="quantity"
                         type="number"
+                        inputMode="numeric"
                         min="1"
                         value={data.quantity}
                         onChange={(e) => setData('quantity', e.target.value)}
@@ -138,6 +139,7 @@ export default function QuickActionModal({
                         <TextInput
                             id="outAmount"
                             type="number"
+                            inputMode="numeric"
                             min="0"
                             step="100"
                             placeholder="Contoh: 150000"

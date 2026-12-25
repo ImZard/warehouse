@@ -55,6 +55,7 @@ function EditPriceModal({ product, onClose }) {
                     <TextInput
                         id="priceRealInput"
                         type="number"
+                        inputMode="numeric"
                         min="0"
                         step="100"
                         value={data.priceReal}
@@ -70,6 +71,7 @@ function EditPriceModal({ product, onClose }) {
                     <TextInput
                         id="priceWarungInput"
                         type="number"
+                        inputMode="numeric"
                         min="0"
                         step="100"
                         value={data.priceWarung}
@@ -123,20 +125,22 @@ export default function Manage({ auth, errors, flash = {}, products = [], supaba
                             Kelola stok masuk, stok keluar, serta harga jual dan harga warung.
                         </p>
                     </div>
-                    <div className="flex flex-wrap gap-2">
+                    <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
                         <PrimaryButton
                             type="button"
                             disabled={products.length === 0}
                             onClick={() => openActionModal('in')}
+                            className="min-h-[44px] justify-center"
                         >
-                            + Barang Masuk / Restock
+                            + Masuk
                         </PrimaryButton>
                         <DangerButton
                             type="button"
                             disabled={products.length === 0}
                             onClick={() => openActionModal('out')}
+                            className="min-h-[44px] justify-center"
                         >
-                            - Barang Keluar / Penjualan
+                            - Keluar
                         </DangerButton>
                     </div>
                 </div>
